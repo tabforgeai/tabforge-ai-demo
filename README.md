@@ -1,5 +1,7 @@
 # TabForge AI Demo
 
+[![build](https://github.com/tabforgeai/tabforge-ai-demo/actions/workflows/build.yml/badge.svg)](https://github.com/tabforgeai/tabforge-ai-demo/actions/workflows/build.yml)
+
 **▶️ [Watch the demo](https://youtu.be/qNDD9mfFEJk)** — live Activity panel: an autonomous agent's tool calls streaming into the UI in real time.
 
 A demonstration application built with [TabForge AI](https://github.com/tabforgeai/tabforge-ai) —

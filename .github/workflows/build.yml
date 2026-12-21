@@ -1,0 +1,37 @@
+name: build
+
+# Proves the demo still compiles against the tabforge-ai version published to Maven Central.
+# It has no tests of its own; the value is that a clean machine can build it at all.
+#
+# This build is heavy: langchain4j-easy-rag drags in Tika, ONNX Runtime and DJL, so expect a few
+# hundred megabytes of downloads on a cold cache.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # No secrets. The committed easyai.properties deliberately has empty key values, and the build
+      # never contacts a provider. Do not add a key here: this workflow must stay runnable from a
+      # fork's pull request.
+      - name: Build the WAR
+        run: mvn -B -ntp clean package
