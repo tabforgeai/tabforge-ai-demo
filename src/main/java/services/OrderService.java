@@ -5,6 +5,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import dyntabs.ai.annotation.EasyGuard;
 import dyntabs.ai.annotation.EasyTool;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
@@ -91,6 +92,40 @@ public class OrderService {
 							(reason == null || reason.isBlank() ? "neslaganje iznosa fakture i naloga" : reason));
 				})
 				.orElse("Ne mogu da otvorim reklamaciju — nalog " + orderId + " ne postoji.");
+	}
+
+	/**
+	 * Issues a credit note that reverses an invoice — the demo's one genuinely privileged tool.
+	 *
+	 * <p>It exists to show what {@code @EasyGuard} does, and the way to see it is to log in twice:</p>
+	 *
+	 * <ul>
+	 *   <li>as <b>user</b> (role USER) and ask the assistant to reverse the invoice for ORD-004 — it
+	 *       will say it cannot, because this tool was never offered to it. It cannot name the tool,
+	 *       because it was never shown one;</li>
+	 *   <li>as <b>admin</b> (roles ADMIN, USER) and ask exactly the same thing — it issues the credit
+	 *       note.</li>
+	 * </ul>
+	 *
+	 * <p>Nothing else in the application changes between those two runs. No second assistant, no
+	 * branch in the wiring, no check written anywhere by hand — only the annotation on this method.</p>
+	 *
+	 * @param orderId the order whose invoice is being reversed (e.g. {@code "ORD-004"})
+	 * @param reason  a short human reason for the reversal
+	 * @return a confirmation with a credit-note reference, or a clear message if the order is unknown
+	 */
+	@EasyTool("Issues a credit note that reverses the invoice for an order; use only when an invoice must be cancelled outright")
+	@EasyGuard(roles = "ADMIN")
+	public String issueCreditNote(String orderId, String reason) {
+		return catalog.find(orderId)
+				.map(o -> {
+					String noteId = "CN-" + (Math.abs((orderId + "credit").hashCode()) % 9000 + 1000);
+					log.info("issueCreditNote: order={} reason={} -> {}", orderId, reason, noteId);
+					return String.format("Knjižno odobrenje %s izdato za nalog %s (kupac %s, iznos %.2f). Razlog: %s",
+							noteId, o.getId(), o.getCustomer(), o.getTotal(),
+							(reason == null || reason.isBlank() ? "storniranje fakture" : reason));
+				})
+				.orElse("Ne mogu da izdam knjižno odobrenje — nalog " + orderId + " ne postoji.");
 	}
 
 	/**

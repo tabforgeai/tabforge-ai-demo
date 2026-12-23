@@ -46,6 +46,36 @@ Every key is documented, with its default and what inherits from what, in
 
 ---
 
+## See role-gated tools in two minutes
+
+The demo ships two logins, and one tool that only one of them may reach:
+
+| Login | Password | Caller name | Roles |
+|---|---|---|---|
+| `user@mail.com` | `USER123` | `user` | USER |
+| `admin@mail.com` | `ADMIN123` | `admin` | ADMIN, USER |
+
+`OrderService.issueCreditNote(...)` carries a single extra annotation:
+
+```java
+@EasyTool("Issues a credit note that reverses the invoice for an order; ...")
+@EasyGuard(roles = "ADMIN")
+public String issueCreditNote(String orderId, String reason) { ... }
+```
+
+Open the **Orders** tab and ask the assistant the same thing under each login:
+
+> *storniraj fakturu za ORD-004*
+
+Signed in as **user@mail.com**, the assistant says it cannot do that — and notice what it *does not* say: it
+never names a credit-note tool, because it was never shown one. The capability does not exist as far
+as that conversation is concerned.
+
+Signed in as **admin@mail.com**, the same sentence issues the credit note.
+
+Nothing else differs between the two runs. No second assistant, no branch in the wiring, no check
+written by hand anywhere — only the annotation on the method.
+
 ## Build and Deploy
 
 ```
