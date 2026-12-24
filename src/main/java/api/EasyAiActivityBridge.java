@@ -90,6 +90,11 @@ public class EasyAiActivityBridge implements EasyAIListener {
                                      // any other capability's result → a green success row
                                      : AgentEvent.toolResult(agent, event.toolName(),
                                            "success", event.title(), event.detail());
+            // A guarded tool was allowed or refused. Surfaced as an ordinary tool row for now; an
+            // application that audits acts on event.caller() in its own listener, not here.
+            case GUARD        -> AgentEvent.toolResult(agent, event.toolName(),
+                                     isError(event) ? "error" : "success",
+                                     event.title(), event.detail());
         };
         channel.emit(sessionId, out);
     }
