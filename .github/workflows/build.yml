@@ -33,5 +33,34 @@ jobs:
       # No secrets. The committed easyai.properties deliberately has empty key values, and the build
       # never contacts a provider. Do not add a key here: this workflow must stay runnable from a
       # fork's pull request.
+      # Which tabforge-ai does this build test against?
+      #
+      # Normally: the one on Maven Central, which is what a person cloning this project receives.
+      # Between releases the pom may point at a SNAPSHOT that exists on nobody's machine but the
+      # author's — and then this build used to fail with "Could not find artifact", which is not a
+      # defect in this project and taught everyone to ignore a red badge. So when the pom asks for a
+      # SNAPSHOT, the library is built from source first. After a release, when the pom names a real
+      # version again, this step does nothing at all.
+      - name: Which library version does the pom ask for?
+        id: libversion
+        run: |
+          VERSION=$(awk '/<artifactId>tabforge-ai<\/artifactId>/{found=1; next} found && /<version>/{gsub(/.*<version>|<\/version>.*/, ""); print; exit}' pom.xml)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          case "$VERSION" in
+            *-SNAPSHOT) echo "snapshot=true"  >> "$GITHUB_OUTPUT"; echo "Library $VERSION is a SNAPSHOT: it will be built from source." ;;
+            *)          echo "snapshot=false" >> "$GITHUB_OUTPUT"; echo "Library $VERSION is a release: it will come from Maven Central." ;;
+          esac
+
+      - name: Check out the library (only for a SNAPSHOT)
+        if: steps.libversion.outputs.snapshot == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: tabforgeai/tabforge-ai
+          path: .library
+
+      - name: Install the library from source (only for a SNAPSHOT)
+        if: steps.libversion.outputs.snapshot == 'true'
+        run: mvn -B -ntp -q clean install -DskipTests -f .library/pom.xml
+
       - name: Build the WAR
         run: mvn -B -ntp clean package
