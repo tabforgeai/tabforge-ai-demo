@@ -1,10 +1,10 @@
 package security;
 
-import java.util.HashSet;
 import java.util.Set;
 
-import jakarta.faces.context.FacesContext;
+import jakarta.inject.Inject;
 import jakarta.interceptor.Interceptor;
+import jakarta.security.enterprise.SecurityContext;
 
 /**
  * Demo interceptor that resolves the current user's roles from the
@@ -18,7 +18,7 @@ import jakarta.interceptor.Interceptor;
  * it established that identity when {@code CustomInMemoryIdentityStore} validated the
  * login. Copying those roles into a session attribute duplicates the source of truth and
  * can drift. This subclass overrides only {@link #getUserRoles()} to ask the platform
- * directly ({@code ExternalContext.isUserInRole}), and inherits every access rule
+ * directly ({@code SecurityContext.getAllDeclaredCallerRoles()}), and inherits every access rule
  * (declared {@code allowedRoles}, programmatic {@code grantAccess}, fail-closed default)
  * from the parent unchanged.</p>
  *
@@ -32,7 +32,7 @@ import jakarta.interceptor.Interceptor;
  * <pre>
  *   login → CustomInMemoryIdentityStore.validate() → container records caller + roles
  *        → secured @DynTab / @AccessCheck method invoked
- *        → this.getUserRoles() asks ExternalContext.isUserInRole(...) for the live roles
+ *        → this.getUserRoles() asks SecurityContext.getAllDeclaredCallerRoles() for the live roles
  *        → inherited hasPermission() decides
  * </pre>
  *
@@ -52,35 +52,42 @@ public class SecurityContextAccessCheckInterceptor extends InMemoryAccessCheckIn
 
     private static final long serialVersionUID = 1L;
 
-    /**
-     * The role universe this demo declares, mirroring the {@code <security-role>}
-     * entries in {@code web.xml}. {@code isUserInRole} answers per-role, so we test the
-     * known roles and collect the ones the caller holds.
-     */
-    private static final Set<String> KNOWN_ROLES = Set.of("ADMIN", "USER");
+    /** The container's own view of the caller, injected rather than looked up. */
+    @Inject
+    private SecurityContext securityContext;
 
     /**
-     * Returns the caller's roles as seen by the container, not by a session attribute.
+     * Returns the caller's roles as the container knows them.
      *
-     * <p>{@code ExternalContext.isUserInRole(role)} reflects the identity Jakarta Security
-     * established at login, so there is nothing to populate or keep in sync. Outside a JSF
-     * request (no {@code FacesContext}) we return an empty set, which — combined with the
-     * fail-closed default — denies rather than accidentally grants.</p>
+     * <p>Jakarta Security 4.0 added {@link SecurityContext#getAllDeclaredCallerRoles()}, which
+     * answers the whole question in one call. Before it, the only way was to <em>guess the role
+     * universe</em> and test it one role at a time:</p>
      *
-     * @return the subset of {@link #KNOWN_ROLES} the current caller holds
+     * <pre>{@code
+     * // what this method used to do
+     * private static final Set<String> KNOWN_ROLES = Set.of("ADMIN", "USER");
+     * for (String role : KNOWN_ROLES) {
+     *     if (facesContext.getExternalContext().isUserInRole(role)) { roles.add(role); }
+     * }
+     * }</pre>
+     *
+     * <p>That list had to be kept in step with {@code <security-role>} in {@code web.xml} by hand.
+     * Add a role there, forget this constant, and the new role is simply invisible — no error, no
+     * warning, just a caller who quietly holds fewer roles than they really do. The container always
+     * knew the answer; the code was asking the wrong question.</p>
+     *
+     * <p>It also no longer needs a {@code FacesContext}, so the same interceptor works on a REST
+     * call or a timer, not only inside a JSF request. When there is no caller at all the container
+     * returns an empty set, which combined with the inherited fail-closed default denies rather than
+     * accidentally grants.</p>
+     *
+     * @return every role the current caller holds, or an empty set when there is no caller
      */
     @Override
     protected Set<String> getUserRoles() {
-        FacesContext facesContext = FacesContext.getCurrentInstance();
-        if (facesContext == null) {
+        if (securityContext == null) {
             return Set.of();
         }
-        Set<String> roles = new HashSet<>();
-        for (String role : KNOWN_ROLES) {
-            if (facesContext.getExternalContext().isUserInRole(role)) {
-                roles.add(role);
-            }
-        }
-        return roles;
+        return securityContext.getAllDeclaredCallerRoles();
     }
 }
