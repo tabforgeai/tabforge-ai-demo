@@ -117,6 +117,16 @@
 
       <p:spacer height="10" />
 
+      <!-- DROP-TO-FILL: opens the dialog you can drop an invoice PDF onto. -->
+      <p:commandButton value="New invoice" icon="pi pi-file-pdf"
+                       process="@this"
+                       action="#{dynTab.cdiBean.newInvoice}"
+                       update="invoiceDlg"
+                       oncomplete="PF('invoiceDlgWidget').show()"
+                       styleClass="ui-button-help" />
+
+      <p:spacer height="10" />
+
       <!-- Orders table -->
       <p:dataTable id="ordersTable" var="order" value="#{dynTab.cdiBean.orders}"
                    rowKey="#{order.id}" selectionMode="single"
@@ -186,6 +196,150 @@
                           update="ordersChatLog ordersInput"
                           class="secondary-button" style="width:100%;" />
       </p:outputPanel>
+
+
+      <!-- ===================================================================================
+           DROP-TO-FILL dialog.
+
+           Drop an invoice PDF on the zone below and the fields fill themselves. Each field the
+           AI filled gets a left accent bar and a tooltip naming the line of the document its
+           value was read from - so the value can be checked in a glance rather than trusted.
+           Touch a field and the accent goes, because from then on the value is yours.
+
+           There is no JavaScript here on purpose. p:fileUpload posts the file, the bean runs the
+           same engine the REST endpoint runs, and JSF re-renders the dialog with typed values.
+           =================================================================================== -->
+      <p:dialog id="invoiceDlg" widgetVar="invoiceDlgWidget" header="New invoice"
+                modal="true" resizable="false" width="640" showEffect="fade">
+
+         <style>
+            .ai-filled .ui-inputfield,
+            .ai-filled input,
+            .ai-filled.ui-inputfield {
+               border-left: 4px solid #f59e0b;
+               background-color: rgba(245, 158, 11, 0.06);
+            }
+            .fill-dropzone { margin-bottom: 1rem; }
+            .fill-summary {
+               white-space: pre-line;
+               font-size: .85rem;
+               line-height: 1.4;
+               padding: .6rem .8rem;
+               border-left: 3px solid #94a3b8;
+               background: rgba(148, 163, 184, .08);
+            }
+            .ai-legend { font-size: .78rem; color: #94a3b8; margin-top: .4rem; }
+         </style>
+
+         <h:form id="invoiceForm">
+
+            <p:outputPanel styleClass="fill-dropzone">
+               <p:fileUpload id="invoiceDrop"
+                             listener="#{dynTab.cdiBean.handleInvoiceDrop}"
+                             mode="advanced" auto="true" dragDropSupport="true"
+                             multiple="false" sizeLimit="10485760"
+                             allowTypes="/(\.|\/)(pdf|txt|docx)$/"
+                             label="Choose a document"
+                             update="invoiceForm"
+                             styleClass="w-full" />
+               <p:outputLabel value="Drop an invoice PDF here - reading it takes a few seconds."
+                              styleClass="ai-legend" />
+            </p:outputPanel>
+
+            <p:outputPanel rendered="#{not empty dynTab.cdiBean.fillSummary}"
+                           styleClass="fill-summary" style="display:block; margin-bottom:1rem;">
+               <h:outputText value="#{dynTab.cdiBean.fillSummary}" />
+            </p:outputPanel>
+
+            <div class="ui-fluid formgrid grid">
+
+               <div class="field col-12 md:col-6 #{dynTab.cdiBean.isAiFilled('customer') ? 'ai-filled' : ''}">
+                  <p:outputLabel for="customer" value="Customer" />
+                  <p:selectOneMenu id="customer" value="#{dynTab.cdiBean.invoiceCustomerId}"
+                                   title="#{dynTab.cdiBean.getSourceOf('customer')}">
+                     <f:selectItem itemLabel="- choose -" itemValue="#{null}" />
+                     <f:selectItems value="#{dynTab.cdiBean.customers}" var="c"
+                                    itemLabel="#{c.name}" itemValue="#{c.id}" />
+                     <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('customer')}"
+                             update="invoiceForm" />
+                  </p:selectOneMenu>
+               </div>
+
+               <div class="field col-12 md:col-6 #{dynTab.cdiBean.isAiFilled('invoiceNumber') ? 'ai-filled' : ''}">
+                  <p:outputLabel for="invoiceNumber" value="Invoice number" />
+                  <p:inputText id="invoiceNumber" value="#{dynTab.cdiBean.invoiceNumber}"
+                               title="#{dynTab.cdiBean.getSourceOf('invoiceNumber')}">
+                     <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('invoiceNumber')}"
+                             update="invoiceForm" />
+                  </p:inputText>
+               </div>
+
+               <div class="field col-12 md:col-6 #{dynTab.cdiBean.isAiFilled('issueDate') ? 'ai-filled' : ''}">
+                  <p:outputLabel for="issueDate" value="Date of issue" />
+                  <p:datePicker id="issueDate" value="#{dynTab.cdiBean.issueDate}" pattern="yyyy-MM-dd"
+                                title="#{dynTab.cdiBean.getSourceOf('issueDate')}">
+                     <p:ajax event="dateSelect" listener="#{dynTab.cdiBean.clearMark('issueDate')}"
+                             update="invoiceForm" />
+                  </p:datePicker>
+               </div>
+
+               <div class="field col-12 md:col-6 #{dynTab.cdiBean.isAiFilled('dueDate') ? 'ai-filled' : ''}">
+                  <p:outputLabel for="dueDate" value="Due date" />
+                  <p:datePicker id="dueDate" value="#{dynTab.cdiBean.dueDate}" pattern="yyyy-MM-dd"
+                                title="#{dynTab.cdiBean.getSourceOf('dueDate')}">
+                     <p:ajax event="dateSelect" listener="#{dynTab.cdiBean.clearMark('dueDate')}"
+                             update="invoiceForm" />
+                  </p:datePicker>
+               </div>
+
+               <div class="field col-12 md:col-4 #{dynTab.cdiBean.isAiFilled('currency') ? 'ai-filled' : ''}">
+                  <p:outputLabel for="currency" value="Currency" />
+                  <p:selectOneMenu id="currency" value="#{dynTab.cdiBean.currency}"
+                                   title="#{dynTab.cdiBean.getSourceOf('currency')}">
+                     <f:selectItem itemLabel="- choose -" itemValue="#{null}" />
+                     <f:selectItem itemLabel="USD" itemValue="USD" />
+                     <f:selectItem itemLabel="EUR" itemValue="EUR" />
+                     <f:selectItem itemLabel="RSD" itemValue="RSD" />
+                     <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('currency')}"
+                             update="invoiceForm" />
+                  </p:selectOneMenu>
+               </div>
+
+               <div class="field col-12 md:col-8 #{dynTab.cdiBean.isAiFilled('totalAmount') ? 'ai-filled' : ''}">
+                  <p:outputLabel for="totalAmount" value="Amount" />
+                  <p:inputNumber id="totalAmount" value="#{dynTab.cdiBean.totalAmount}"
+                                 decimalPlaces="2" symbol=""
+                                 title="#{dynTab.cdiBean.getSourceOf('totalAmount')}">
+                     <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('totalAmount')}"
+                             update="invoiceForm" />
+                  </p:inputNumber>
+               </div>
+
+               <div class="field col-12 #{dynTab.cdiBean.isAiFilled('description') ? 'ai-filled' : ''}">
+                  <p:outputLabel for="description" value="Description" />
+                  <p:inputText id="description" value="#{dynTab.cdiBean.description}"
+                               title="#{dynTab.cdiBean.getSourceOf('description')}">
+                     <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('description')}"
+                             update="invoiceForm" />
+                  </p:inputText>
+               </div>
+
+               <div class="field col-12 #{dynTab.cdiBean.isAiFilled('note') ? 'ai-filled' : ''}">
+                  <p:outputLabel for="note" value="Note" />
+                  <p:inputTextarea id="note" value="#{dynTab.cdiBean.note}" rows="2"
+                                   title="#{dynTab.cdiBean.getSourceOf('note')}">
+                     <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('note')}"
+                             update="invoiceForm" />
+                  </p:inputTextarea>
+               </div>
+
+            </div>
+
+            <p:outputLabel styleClass="ai-legend"
+                           value="An amber bar means the AI filled it. Hover the field to see the line of the document it came from; edit it and the bar goes." />
+
+         </h:form>
+      </p:dialog>
 
    </ui:define>
 </ui:composition>

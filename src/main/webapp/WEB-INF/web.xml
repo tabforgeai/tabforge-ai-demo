@@ -107,6 +107,14 @@
         <servlet-name>Faces Servlet</servlet-name>
         <servlet-class>jakarta.faces.webapp.FacesServlet</servlet-class>
         <load-on-startup>1</load-on-startup>
+
+        <!-- Needed by PrimeFaces p:fileUpload in its default "auto" mode, which on a Servlet 5
+             container uses the native uploader: without this the FacesServlet rejects the
+             multipart request and the drop silently does nothing. 10 MB is ample for a PDF. -->
+        <multipart-config>
+            <max-file-size>10485760</max-file-size>
+            <max-request-size>10485760</max-request-size>
+        </multipart-config>
     </servlet>
     
     <servlet-mapping>

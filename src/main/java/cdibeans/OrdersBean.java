@@ -1,13 +1,24 @@
 package cdibeans;
 
+import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.primefaces.PrimeFaces;
+import org.primefaces.event.FileUploadEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import ai.fill.CustomerCatalog;
+import ai.fill.FilledField;
+import ai.fill.FillEngine;
+import ai.fill.FillResult;
+import ai.fill.InvoiceDraft;
+import dev.langchain4j.data.document.parser.apache.tika.ApacheTikaDocumentParser;
 import dyntabs.BaseDyntabCdiBean;
 import dyntabs.ai.EasyAI;
 import dyntabs.ai.activity.ActivityContext;
@@ -204,5 +215,250 @@ public class OrdersBean extends BaseDyntabCdiBean {
 
     public void setUserMessage(String userMessage) {
         this.userMessage = userMessage;
+    }
+
+    // ===================================================================================
+    // DROP-TO-FILL — drop an invoice PDF on the New invoice dialog and it fills itself.
+    //
+    // Why the file goes to a bean and not to the REST endpoint this feature also has:
+    // because this is JSF. p:fileUpload posts the file, the listener below runs, the
+    // properties are set and the dialog re-renders. The values never become text and come
+    // back - they stay LocalDate, BigDecimal and Long the whole way, so the field converters
+    // and validators do exactly what they do for anything a human types.
+    //
+    // POST /api/ai/fill does the same work for callers that are not a browser. Same engine,
+    // same rules; only the transport differs.
+    // ===================================================================================
+
+    @Inject
+    private FillEngine fillEngine;
+
+    @Inject
+    private CustomerCatalog customerCatalog;
+
+    private Long invoiceCustomerId;
+    private String invoiceNumber;
+    private LocalDate issueDate;
+    private LocalDate dueDate;
+    private String currency;
+    private BigDecimal totalAmount;
+    private String description;
+    private String note;
+
+    /** Component id -> the document wording its value was read from. Empty for anything typed. */
+    private final Map<String, String> aiSource = new LinkedHashMap<>();
+
+    /** The sentence shown under the dialog, skipped fields included. */
+    private String fillSummary = "";
+
+    /**
+     * Empties the dialog before it opens.
+     *
+     * <p>Including {@link #aiSource}: a marker left over from the previous document would claim
+     * that a field the user is looking at came from a file that is no longer on the screen.</p>
+     */
+    public void newInvoice() {
+        invoiceCustomerId = null;
+        invoiceNumber = null;
+        issueDate = null;
+        dueDate = null;
+        currency = null;
+        totalAmount = null;
+        description = null;
+        note = null;
+        aiSource.clear();
+        fillSummary = "";
+    }
+
+    /**
+     * Reads the dropped document and fills what may honestly be filled.
+     *
+     * <p>Three steps, and the middle one is the only one a model touches:</p>
+     * <ol>
+     *   <li>Tika turns the bytes into text. A scanned image yields nothing here, and nothing is
+     *       what gets reported - an empty page is never handed to a model to improvise over.</li>
+     *   <li>{@code EasyAI.extract} turns the text into an {@link InvoiceDraft}: values, no decisions.</li>
+     *   <li>{@link FillEngine} decides what may reach a field, and what stays empty with a reason.</li>
+     * </ol>
+     *
+     * @param event the PrimeFaces upload event carrying the dropped file
+     */
+    public void handleInvoiceDrop(FileUploadEvent event) {
+        String fileName = event.getFile().getFileName();
+        byte[] bytes = event.getFile().getContent();
+
+        try {
+            String text = new ApacheTikaDocumentParser()
+                    .parse(new ByteArrayInputStream(bytes)).text();
+
+            if (text == null || text.isBlank()) {
+                fillSummary = "There is no text in " + fileName
+                        + " - a scanned image would need OCR, which this demo does not do.";
+                return;
+            }
+
+            InvoiceDraft draft = EasyAI.extract(InvoiceDraft.class).from(text);
+            FillResult result = fillEngine.fill(draft, text);
+
+            aiSource.clear();
+            for (FilledField field : result.filled()) {
+                apply(field.componentId(), field.value());
+                aiSource.put(field.componentId(), field.sourceText());
+            }
+            fillSummary = result.summary(fileName);
+            log.info("Drop-to-fill: {} of {} fields from {}",
+                    result.filled().size(), result.total(), fileName);
+
+        } catch (Exception e) {
+            fillSummary = "Could not read " + fileName + ": " + EasyAI.extractErrorMessage(e);
+            log.warn("Drop-to-fill failed for {}", fileName, e);
+        }
+    }
+
+    /**
+     * Puts one already-converted value where it belongs.
+     *
+     * <p>No parsing happens here, and that is the point: the engine handed over a {@code LocalDate},
+     * a {@code BigDecimal} and a resolved {@code Long}, so this method only assigns. Every place a
+     * string would have to be parsed back into a type is a place a format can be misread.</p>
+     *
+     * @param componentId the field the value is destined for
+     * @param value       the converted value
+     */
+    private void apply(String componentId, Object value) {
+        switch (componentId) {
+            case "customer" -> invoiceCustomerId = (Long) value;
+            case "invoiceNumber" -> invoiceNumber = (String) value;
+            case "issueDate" -> issueDate = (LocalDate) value;
+            case "dueDate" -> dueDate = (LocalDate) value;
+            case "currency" -> currency = (String) value;
+            case "totalAmount" -> totalAmount = (BigDecimal) value;
+            case "description" -> description = (String) value;
+            case "note" -> note = (String) value;
+            default -> log.warn("No property for component id {} - check @FillField", componentId);
+        }
+    }
+
+    /**
+     * Whether a field still holds what the AI put there.
+     *
+     * @param componentId the field
+     * @return {@code true} while the value is the AI's and untouched
+     */
+    public boolean isAiFilled(String componentId) {
+        return aiSource.containsKey(componentId);
+    }
+
+    /**
+     * The document wording behind a field, for its tooltip.
+     *
+     * @param componentId the field
+     * @return the source text, or an empty string when the value is not the AI's
+     */
+    public String getSourceOf(String componentId) {
+        return aiSource.getOrDefault(componentId, "");
+    }
+
+    /**
+     * Drops the AI marker from a field the user has edited.
+     *
+     * <p>From the first keystroke the value is theirs. A badge still saying the AI filled it would
+     * be a lie about authorship - the kind that costs an afternoon when two people argue over who
+     * entered the wrong amount.</p>
+     *
+     * @param componentId the field the user changed
+     */
+    public void clearMark(String componentId) {
+        aiSource.remove(componentId);
+    }
+
+    /** @return the customers for the dialog's dropdown */
+    public List<CustomerCatalog.Customer> getCustomers() {
+        return customerCatalog.findAll();
+    }
+
+    /** @return the sentence to show under the dialog, skipped fields included */
+    public String getFillSummary() {
+        return fillSummary;
+    }
+
+    /** @return the chosen customer's id */
+    public Long getInvoiceCustomerId() {
+        return invoiceCustomerId;
+    }
+
+    /** @param invoiceCustomerId the chosen customer's id */
+    public void setInvoiceCustomerId(Long invoiceCustomerId) {
+        this.invoiceCustomerId = invoiceCustomerId;
+    }
+
+    /** @return the invoice number, leading zeros intact */
+    public String getInvoiceNumber() {
+        return invoiceNumber;
+    }
+
+    /** @param invoiceNumber the invoice number */
+    public void setInvoiceNumber(String invoiceNumber) {
+        this.invoiceNumber = invoiceNumber;
+    }
+
+    /** @return the date of issue */
+    public LocalDate getIssueDate() {
+        return issueDate;
+    }
+
+    /** @param issueDate the date of issue */
+    public void setIssueDate(LocalDate issueDate) {
+        this.issueDate = issueDate;
+    }
+
+    /** @return the date payment is due */
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+
+    /** @param dueDate the date payment is due */
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
+
+    /** @return the three-letter currency code */
+    public String getCurrency() {
+        return currency;
+    }
+
+    /** @param currency the three-letter currency code */
+    public void setCurrency(String currency) {
+        this.currency = currency;
+    }
+
+    /** @return the amount due */
+    public BigDecimal getTotalAmount() {
+        return totalAmount;
+    }
+
+    /** @param totalAmount the amount due */
+    public void setTotalAmount(BigDecimal totalAmount) {
+        this.totalAmount = totalAmount;
+    }
+
+    /** @return what was invoiced */
+    public String getDescription() {
+        return description;
+    }
+
+    /** @param description what was invoiced */
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /** @return the free-text note */
+    public String getNote() {
+        return note;
+    }
+
+    /** @param note the free-text note */
+    public void setNote(String note) {
+        this.note = note;
     }
 }
