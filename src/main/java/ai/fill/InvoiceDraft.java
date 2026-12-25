@@ -45,6 +45,18 @@ import java.time.LocalDate;
  *       prove that nothing is invented to fill a slot.</li>
  * </ul>
  *
+ * <h2>Why this property is called {@code billedTo} and not {@code customerName}</h2>
+ * <p>Because the name is part of the prompt. Measured, not supposed: with the property called
+ * {@code customerName} the same invoice extracted twice gave "Test Client" on one run and
+ * "Test's Company" — <b>the seller</b> — on the next. The document names two companies and the
+ * property name did not say which one was wanted, so the model chose, differently each time. Renamed
+ * to the document's own wording, it has been stable over five consecutive runs.</p>
+ *
+ * <p>There is no other lever: the library has no field-level description annotation, and extraction
+ * builds its prompt from the class alone. <b>Where a document holds two plausible candidates, the
+ * property name is what chooses between them</b> — so name it after the document, not after the
+ * domain. {@code billedTo}, not {@code customerName}; {@code issueDate}, not {@code date}.</p>
+ *
  * <h2>Familiar analogy</h2>
  * <p>A customs form and the parcel's own shipping label carry the same facts in different handwriting.
  * This class is the customs form: the fixed boxes, in the order the office needs them. The annotations

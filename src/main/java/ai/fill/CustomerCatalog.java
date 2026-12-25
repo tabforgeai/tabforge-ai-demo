@@ -38,6 +38,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 @ApplicationScoped
 public class CustomerCatalog {
 
+    /** Creates the catalogue; CDI builds one per application. */
+    public CustomerCatalog() {
+    }
+
     /**
      * One customer: the id a form field stores, and the name a human reads.
      *

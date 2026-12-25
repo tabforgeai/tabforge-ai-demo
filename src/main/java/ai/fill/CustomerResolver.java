@@ -45,6 +45,10 @@ import ai.fill.CustomerCatalog.Customer;
 @ApplicationScoped
 public class CustomerResolver implements FillResolver<Long> {
 
+    /** Creates the resolver; CDI builds one per application. */
+    public CustomerResolver() {
+    }
+
     @Inject
     private CustomerCatalog customers;
 

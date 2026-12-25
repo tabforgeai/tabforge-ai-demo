@@ -34,7 +34,7 @@ import jakarta.inject.Inject;
  *       "RSD"})} and the model produced "dollars"? The field stays empty and says so. A fixed list is
  *       a promise the form makes to its own converter.</li>
  *   <li><b>A name is resolved by our code, and only an unambiguous answer fills the field.</b>
- *       {@link Resolution#NOT_FOUND} and {@link Resolution.Outcome#AMBIGUOUS} both leave the field
+ *       {@link Resolution.Outcome#NOT_FOUND} and {@link Resolution.Outcome#AMBIGUOUS} both leave the field
  *       empty with the resolver's own sentence attached.</li>
  * </ol>
  *
@@ -65,6 +65,10 @@ import jakarta.inject.Inject;
  */
 @ApplicationScoped
 public class FillEngine {
+
+    /** Creates the engine; CDI builds one per application. */
+    public FillEngine() {
+    }
 
     /** Used to obtain the resolver bean a {@link FillField#resolver()} names. */
     @Inject
