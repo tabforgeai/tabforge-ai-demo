@@ -286,6 +286,7 @@ public class OrdersBean extends BaseDyntabCdiBean {
     public void handleInvoiceDrop(FileUploadEvent event) {
         String fileName = event.getFile().getFileName();
         byte[] bytes = event.getFile().getContent();
+        long startedAt = System.currentTimeMillis();
 
         try {
             String text = new ApacheTikaDocumentParser()
@@ -306,8 +307,9 @@ public class OrdersBean extends BaseDyntabCdiBean {
                 aiSource.put(field.componentId(), field.sourceText());
             }
             fillSummary = result.summary(fileName);
-            log.info("Drop-to-fill: {} of {} fields from {}",
-                    result.filled().size(), result.total(), fileName);
+            log.info("Drop-to-fill: {} of {} fields from {} in {} ms",
+                    result.filled().size(), result.total(), fileName,
+                    System.currentTimeMillis() - startedAt);
 
         } catch (Exception e) {
             fillSummary = "Could not read " + fileName + ": " + EasyAI.extractErrorMessage(e);
