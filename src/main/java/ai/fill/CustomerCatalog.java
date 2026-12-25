@@ -16,8 +16,8 @@ import jakarta.enterprise.context.ApplicationScoped;
  * <table>
  *   <caption>What each entry is here to prove</caption>
  *   <tr><th>Name</th><th>Id</th><th>Demonstrates</th></tr>
- *   <tr><td>Test Client</td><td>4711</td><td>{@code of(...)} — our test invoice fills the field</td></tr>
- *   <tr><td>Acme Corp</td><td>1001</td><td rowspan="2">{@code ambiguous(...)} — a document saying
+ *   <tr><td>Test Client</td><td>4711</td><td>{@code of(...)} â our test invoice fills the field</td></tr>
+ *   <tr><td>Acme Corp</td><td>1001</td><td rowspan="2">{@code ambiguous(...)} â a document saying
  *       only "Acme" matches two of these, and the user chooses</td></tr>
  *   <tr><td>Acme Corporation</td><td>1002</td></tr>
  *   <tr><td>Globex LLC</td><td>1003</td><td>an ordinary single match</td></tr>
@@ -29,7 +29,7 @@ import jakarta.enterprise.context.ApplicationScoped;
  *
  * <h2>Familiar analogy</h2>
  * <p>A receptionist's list of tenants. "Acme Corp" and "Acme Corporation" on the same list is not
- * untidy data to be cleaned up — it is the normal state of every customer list anyone has ever
+ * untidy data to be cleaned up â it is the normal state of every customer list anyone has ever
  * maintained, and software that assumes otherwise meets reality on its first day.</p>
  *
  * @author svetozar.radojcin
@@ -53,6 +53,7 @@ public class CustomerCatalog {
 
     private static final List<Customer> CUSTOMERS = List.of(
             new Customer(4711L, "Test Client"),
+            new Customer(4712L, "Đorđević Trgovina d.o.o."),
             new Customer(1001L, "Acme Corp"),
             new Customer(1002L, "Acme Corporation"),
             new Customer(1003L, "Globex LLC"),
@@ -72,11 +73,11 @@ public class CustomerCatalog {
      *
      * <p>The matching is deliberately crude and deliberately <b>symmetric</b>: a hit counts when
      * either name contains the other, after both are lower-cased and stripped of the decorations
-     * companies write differently every time — {@code d.o.o.}, {@code LLC}, {@code Corp}, commas and
+     * companies write differently every time â {@code d.o.o.}, {@code LLC}, {@code Corp}, commas and
      * full stops. That is what makes "Acme" match both Acme entries instead of neither.</p>
      *
      * <p>It is not fuzzy matching and makes no attempt to be. A real application would use its
-     * database's own collation, a tax number, or both — and would still have to answer the same three
+     * database's own collation, a tax number, or both â and would still have to answer the same three
      * questions this method's caller answers.</p>
      *
      * @param fromDocument the text as the document wrote it, e.g. {@code "Test Client"}
