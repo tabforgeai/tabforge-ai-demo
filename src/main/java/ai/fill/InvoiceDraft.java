@@ -35,7 +35,7 @@ import java.time.LocalDate;
  *       {@code 1} — a number that is arithmetically equal and administratively a different invoice.
  *       Identifiers are text that happens to look numeric.</li>
  *   <li>{@link #totalAmount} is a {@code BigDecimal}, never a {@code double}. It is money.</li>
- *   <li>{@link #customerName} is a <b>name</b>, not an id. The form stores
+ *   <li>{@link #billedTo} is a <b>name</b>, not an id. The form stores
  *       {@code 4711}; turning one into the other is {@link CustomerResolver}'s job, because it is a
  *       database lookup and a model asked for an id would invent a plausible one.</li>
  *   <li>{@link #currency} never appears on its own in the document — only inside the heading
@@ -57,7 +57,7 @@ import java.time.LocalDate;
 public class InvoiceDraft {
 
     @FillField(component = "customer", resolver = CustomerResolver.class)
-    private String customerName;
+    private String billedTo;
 
     @FillField(component = "invoiceNumber")
     private String invoiceNumber;
@@ -81,10 +81,10 @@ public class InvoiceDraft {
     private String note;
 
     /** @return the customer the invoice is billed to, as written in the document: "Test Client" */
-    public String getCustomerName() { return customerName; }
+    public String getBilledTo() { return billedTo; }
 
-    /** @param customerName the billed-to name from the document */
-    public void setCustomerName(String customerName) { this.customerName = customerName; }
+    /** @param billedTo the billed-to name, exactly as the document writes it */
+    public void setBilledTo(String billedTo) { this.billedTo = billedTo; }
 
     /** @return the invoice number including any leading zeros: "0000001" */
     public String getInvoiceNumber() { return invoiceNumber; }
@@ -130,7 +130,7 @@ public class InvoiceDraft {
 
     @Override
     public String toString() {
-        return "InvoiceDraft[customerName=" + customerName
+        return "InvoiceDraft[billedTo=" + billedTo
                 + ", invoiceNumber=" + invoiceNumber
                 + ", issueDate=" + issueDate
                 + ", dueDate=" + dueDate

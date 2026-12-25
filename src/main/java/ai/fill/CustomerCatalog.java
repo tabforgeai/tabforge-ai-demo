@@ -83,6 +83,18 @@ public class CustomerCatalog {
         if (needle.isEmpty()) {
             return List.of();
         }
+
+        // An exact match wins outright. Without this rule "Acme Corp" - which IS one customer's
+        // full name - comes back ambiguous, because normalising strips "Corp" and "Corporation"
+        // alike and both entries collapse to "acme". Formally that is two matches; to the person
+        // who wrote the full name correctly it is software being obtuse.
+        List<Customer> exact = CUSTOMERS.stream()
+                .filter(c -> normalise(c.name()).equals(needle))
+                .collect(Collectors.toList());
+        if (exact.size() == 1) {
+            return exact;
+        }
+
         return CUSTOMERS.stream()
                 .filter(c -> {
                     String name = normalise(c.name());
