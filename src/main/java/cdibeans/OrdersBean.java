@@ -230,6 +230,9 @@ public class OrdersBean extends BaseDyntabCdiBean {
     // same rules; only the transport differs.
     // ===================================================================================
 
+    /** Below this many characters a "document" is a picture with a caption, not text to read. */
+    private static final int USABLE_TEXT = 100;
+
     @Inject
     private FillEngine fillEngine;
 
@@ -292,9 +295,18 @@ public class OrdersBean extends BaseDyntabCdiBean {
             String text = new ApacheTikaDocumentParser()
                     .parse(new ByteArrayInputStream(bytes)).text();
 
-            if (text == null || text.isBlank()) {
-                fillSummary = "There is no text in " + fileName
-                        + " - a scanned image would need OCR, which this demo does not do.";
+            // A PDF can carry a text layer that is not a document. Measured on a real invoice from
+            // fakturko.io: the whole page is an image and the only extractable text is the 22
+            // characters "https://fakturko.io". isBlank() says that is fine, the model is then asked
+            // to find an invoice in a URL, and the user gets "0 of 8 fields" with no hint why.
+            // Below a hundred characters a dropped document is a picture with a caption, and saying
+            // so is more useful than a model's silence.
+            if (text == null || text.strip().length() < USABLE_TEXT) {
+                fillSummary = "There is almost no text in " + fileName
+                        + " - the page is most likely an image. Reading it would need OCR, which"
+                        + " this demo does not do.";
+                log.info("Drop-to-fill: {} has only {} characters of text - treated as an image",
+                        fileName, text == null ? 0 : text.strip().length());
                 return;
             }
 

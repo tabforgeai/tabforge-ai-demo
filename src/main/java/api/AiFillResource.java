@@ -64,6 +64,9 @@ public class AiFillResource {
 
     private static final Logger log = LoggerFactory.getLogger(AiFillResource.class);
 
+    /** Below this many characters a "document" is a picture with a caption, not text to read. */
+    private static final int USABLE_TEXT = 100;
+
     @Inject
     private FillEngine fillEngine;
 
@@ -107,10 +110,14 @@ public class AiFillResource {
             String text = new ApacheTikaDocumentParser()
                     .parse(new ByteArrayInputStream(bytes)).text();
 
-            if (text == null || text.isBlank()) {
-                log.info("No text layer in {} ({} bytes)", fileName, bytes.length);
-                return Response.ok(error("there is no text in " + fileName
-                        + " - a scanned image needs OCR, which this demo does not do")).build();
+            // See OrdersBean.USABLE_TEXT: a PDF whose page is an image can still carry a few
+            // characters of text (a generator's own URL), which isBlank() happily accepts.
+            if (text == null || text.strip().length() < USABLE_TEXT) {
+                int found = text == null ? 0 : text.strip().length();
+                log.info("Only {} characters of text in {} ({} bytes) - treated as an image",
+                        found, fileName, bytes.length);
+                return Response.ok(error("there is almost no text in " + fileName
+                        + " - the page is most likely an image, which would need OCR")).build();
             }
 
             // 2 - text to values.
