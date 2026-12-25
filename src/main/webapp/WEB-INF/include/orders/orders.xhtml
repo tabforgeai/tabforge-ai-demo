@@ -237,11 +237,17 @@
                <p:fileUpload id="invoiceDrop"
                              listener="#{dynTab.cdiBean.handleInvoiceDrop}"
                              mode="advanced" auto="true" dragDropSupport="true"
-                             multiple="false" sizeLimit="10485760"
-                             allowTypes="/(\.|\/)(pdf|txt|docx)$/"
+                             multiple="false"
                              label="Choose a document"
                              update="invoiceForm"
-                             styleClass="w-full" />
+                             styleClass="w-full">
+                  <!-- PrimeFaces 15 moved sizeLimit, fileLimit, allowTypes and the invalid-*
+                       messages off p:fileUpload onto this validator. -->
+                  <p:validateFile sizeLimit="10485760"
+                                  allowTypes="/(\.|\/)(pdf|txt|docx)$/"
+                                  invalidSizeMessage="That file is larger than 10 MB."
+                                  invalidFileMessage="Drop a PDF, a text file or a .docx." />
+               </p:fileUpload>
                <p:outputLabel value="Drop an invoice PDF here - reading it takes a few seconds."
                               styleClass="ai-legend" />
             </p:outputPanel>

@@ -16,11 +16,14 @@
                 dragDropSupport="true"
                 mode="simple"
                 accept=".pdf,.docx,.txt"
-                multiple="true" 
-                fileLimit="3"
+                multiple="true"
                 auto="true"
                 listener="#{dynTab.cdiBean.handleRAGFileUpload}"
-                update="ragPanel"/>
+                update="ragPanel">
+        <!-- PrimeFaces 15 moved fileLimit off p:fileUpload onto this validator; left where it
+             was, the limit was simply ignored. -->
+        <p:validateFile fileLimit="3" />
+     </p:fileUpload>
                 
      <!-- AI code review response: -->  
      

@@ -16,10 +16,13 @@
                 dragDropSupport="true"
                 mode="simple"
                 accept=".java"
-                fileLimit="1"
                 auto="true"
                 listener="#{dynTab.cdiBean.handleFileUpload}"
-                update="reviewPanel"/>
+                update="reviewPanel">
+        <!-- PrimeFaces 15 moved fileLimit off p:fileUpload onto this validator; left where it
+             was, the limit was simply ignored. -->
+        <p:validateFile fileLimit="1" />
+      </p:fileUpload>
                 
      <!-- AI code review response: -->
      
