@@ -4,37 +4,114 @@
    xmlns:p="http://primefaces.org/ui"
    xmlns:h="http://java.sun.com/jsf/html">
       
+   <style>
+      .ai-filled-field .ui-inputfield,
+      .ai-filled-field input,
+      .ai-filled-field .ui-selectoneradio {
+         border-left: 4px solid #f59e0b;
+         background-color: rgba(245, 158, 11, 0.06);
+      }
+      .pf-summary {
+         white-space: pre-line; font-size: .85rem; line-height: 1.4;
+         padding: .6rem .8rem; margin-bottom: .8rem;
+         border-left: 3px solid #94a3b8; background: rgba(148, 163, 184, .08);
+      }
+      .pf-legend { font-size: .78rem; color: #94a3b8; margin-top: .4rem; }
+      .pf-busy {
+         display: none; align-items: center; gap: .6rem;
+         margin-top: .6rem; padding: .6rem .8rem; font-size: .85rem;
+         border-left: 3px solid #0ea5e9; background: rgba(14, 165, 233, .08);
+      }
+   </style>
+
    <p:outputPanel id="manage-product-content" class="ui-fluid">
                 <p:outputPanel>
-                    <div class="field">
+
+                    <!-- ====================================================================
+                         DROP-TO-FILL, the second form.
+
+                         The same ai.fill engine the invoice dialog uses, against a different
+                         screen written long before it. Only two things here are specific to
+                         this form: the ids the @FillField annotations name, and the switch in
+                         ProductsCrudBean.apply that puts a value into model.Product.
+                         ==================================================================== -->
+                    <p:fileUpload id="productDrop"
+                                  listener="#{dynTab.cdiBean.handleProductDrop}"
+                                  mode="advanced" auto="true" dragDropSupport="true"
+                                  multiple="false"
+                                  label="Choose a document"
+                                  update="@form"
+                                  onstart="document.getElementById('pfBusy_#{dynTab.id}').style.display='flex'"
+                                  oncomplete="document.getElementById('pfBusy_#{dynTab.id}').style.display='none'"
+                                  styleClass="w-full">
+                       <p:validateFile sizeLimit="10485760"
+                                       allowTypes="/(\.|\/)(pdf|txt|docx|png|jpe?g)$/"
+                                       invalidSizeMessage="That file is larger than 10 MB."
+                                       invalidFileMessage="Drop a PDF, a .docx, a text file, or a photo of one." />
+                    </p:fileUpload>
+                    <p:outputLabel styleClass="pf-legend"
+                                   value="Drop a supplier offer or a datasheet here and the fields below fill themselves." />
+
+                    <!-- The tab id keeps this unique: DynTabs can open this page twice. -->
+                    <div id="pfBusy_#{dynTab.id}" class="pf-busy">
+                       <i class="pi pi-spin pi-spinner" style="font-size:1.2rem"></i>
+                       <span>Reading the document... a page with no text layer takes noticeably
+                             longer, because it has to be rendered and read as an image.</span>
+                    </div>
+
+                    <p:outputPanel rendered="#{not empty dynTab.cdiBean.fillSummary}"
+                                   styleClass="pf-summary" style="display:block; margin-top:.8rem">
+                       <h:outputText value="#{dynTab.cdiBean.fillSummary}" />
+                    </p:outputPanel>
+
+                    <p:divider />
+
+                    <div class="field #{dynTab.cdiBean.isAiFilled('name') ? 'ai-filled-field' : ''}">
                         <p:outputLabel for="name">Name</p:outputLabel>
-                        <p:inputText id="name" value="#{dynTab.cdiBean.productData.name}" required="true" />
+                        <p:inputText id="name" value="#{dynTab.cdiBean.productData.name}" required="true"
+                                     title="#{dynTab.cdiBean.getSourceOf('name')}">
+                            <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('name')}" update="@form" />
+                        </p:inputText>
                     </div>
-                    <div class="field">
+                    <div class="field #{dynTab.cdiBean.isAiFilled('description') ? 'ai-filled-field' : ''}">
                         <p:outputLabel for="description">Description</p:outputLabel>
-                        <p:inputTextarea id="description" value="#{dynTab.cdiBean.productData.description}" />
+                        <p:inputTextarea id="description" value="#{dynTab.cdiBean.productData.description}"
+                                         title="#{dynTab.cdiBean.getSourceOf('description')}">
+                            <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('description')}" update="@form" />
+                        </p:inputTextarea>
                     </div>
-                    <div class="field">
+                    <div class="field #{dynTab.cdiBean.isAiFilled('category') ? 'ai-filled-field' : ''}">
                         <p:outputLabel for="category">Category</p:outputLabel>
                         <p:selectOneRadio id="category" value="#{dynTab.cdiBean.productData.category}"
-                            layout="responsive" columns="2">
+                            layout="responsive" columns="2"
+                            title="#{dynTab.cdiBean.getSourceOf('category')}">
                             <f:selectItem itemLabel="Accessories" itemValue="Accessories" />
                             <f:selectItem itemLabel="Clothing" itemValue="Clothing" />
                             <f:selectItem itemLabel="Electronics" itemValue="Electronics" />
                             <f:selectItem itemLabel="Fitness" itemValue="Fitness" />
+                            <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('category')}" update="@form" />
                         </p:selectOneRadio>
                     </div>
                     <div class="formgrid grid">
-                        <div class="field col">
+                        <div class="field col #{dynTab.cdiBean.isAiFilled('price') ? 'ai-filled-field' : ''}">
                             <p:outputLabel for="price">Price</p:outputLabel>
                             <p:inputNumber id="price" value="#{dynTab.cdiBean.productData.price}" symbol=" USD"
-                                symbolPosition="s" decimalSeparator="." thousandSeparator="," />
+                                symbolPosition="s" decimalSeparator="." thousandSeparator=","
+                                title="#{dynTab.cdiBean.getSourceOf('price')}">
+                                <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('price')}" update="@form" />
+                            </p:inputNumber>
                         </div>
-                        <div class="field col">
+                        <div class="field col #{dynTab.cdiBean.isAiFilled('quantity') ? 'ai-filled-field' : ''}">
                             <p:outputLabel for="quantity">Quantity</p:outputLabel>
-                            <p:spinner id="quantity" min="0" value="#{dynTab.cdiBean.productData.quantity}" />
+                            <p:spinner id="quantity" min="0" value="#{dynTab.cdiBean.productData.quantity}"
+                                       title="#{dynTab.cdiBean.getSourceOf('quantity')}">
+                                <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('quantity')}" update="@form" />
+                            </p:spinner>
                         </div>
                     </div>
+
+                    <p:outputLabel styleClass="pf-legend"
+                                   value="An amber bar means the AI filled it. Hover the field to see the line of the document it came from; edit it and the bar goes." />
                 </p:outputPanel>
             </p:outputPanel>      
 </ui:composition>
