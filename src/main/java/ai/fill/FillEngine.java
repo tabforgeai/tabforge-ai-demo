@@ -2,6 +2,8 @@ package ai.fill;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -189,14 +191,59 @@ public class FillEngine {
     }
 
     /** The spellings a value may have had in the document before extraction normalised it. */
+    /**
+     * Every spelling of a value that a document might plausibly use, so the line it came from can
+     * be found and shown to the user.
+     *
+     * <h2>Why this method decides whether the feature is trustworthy</h2>
+     * <p>A field the engine filled wears an amber bar meaning "a machine put this here, check it",
+     * and the tooltip is <em>how</em> it is checked: it shows the line of the document the value
+     * was read from. {@link #locate(String, Object)} finds that line by searching for the value.
+     * But it holds a {@code LocalDate} of {@code 2026-12-25} while the page says
+     * {@code 25.12.2026.}, and a {@code BigDecimal} of {@code 3500.0} while the page says
+     * {@code 3.500,00}. Searched in its Java spelling alone, neither is ever found.</p>
+     *
+     * <p>Measured on the Serbian invoice {@code faktura_djordjevic.docx}: all eight fields were
+     * filled correctly, and <b>five of eight tooltips said nothing</b>. Extraction was never the
+     * problem - the means of checking it was. So the fix belongs here, in how a value is spelled
+     * for the search, and not in the model or the prompt.</p>
+     *
+     * <h2>Familiar analogy</h2>
+     * <p>Looking for a colleague named Đorđe in a building directory. He is listed as "Djordje",
+     * "G. Đorđević" and "Đ. Đorđević", and searching only for "Đorđe" finds none of them. You do
+     * not change his name; you try the spellings the directory is likely to use.</p>
+     *
+     * @param value the value a field was filled with
+     * @return the spellings to search for, most exact first
+     */
     private static List<String> renderings(Object value) {
         List<String> forms = new ArrayList<>();
         forms.add(String.valueOf(value));
 
         if (value instanceof BigDecimal amount) {
             forms.add(amount.toPlainString());
-            forms.add(amount.setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString());
-            forms.add(String.format(Locale.US, "%,.2f", amount));
+            // setScale(2, UNNECESSARY) throws when the value already has more than two decimals,
+            // and that exception would travel up through fill() and lose the whole document. Adding
+            // decimals is always exact, so the guard is the scale itself, not a rounding mode.
+            if (amount.scale() <= 2) {
+                forms.add(amount.setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString());
+            }
+            forms.add(String.format(Locale.US, "%,.2f", amount));        // 3,500.00
+            forms.add(String.format(Locale.GERMANY, "%,.2f", amount));   // 3.500,00
+            forms.add(String.format(Locale.GERMANY, "%.2f", amount));    // 3500,00
+        }
+
+        if (value instanceof LocalDate date) {
+            // 25.12.2026. - Serbian writing puts a full stop after the year, so the dotted form is
+            // tried both ways. The padded form is listed before the short one because a document
+            // that writes 05.03.2026 would also match "5.3.2026" nowhere, while the reverse holds.
+            forms.add(date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy.")));
+            forms.add(date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")));
+            forms.add(date.format(DateTimeFormatter.ofPattern("d.M.yyyy.")));
+            forms.add(date.format(DateTimeFormatter.ofPattern("d.M.yyyy")));
+            forms.add(date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+            forms.add(date.format(DateTimeFormatter.ofPattern("MM/dd/yyyy")));
+            forms.add(date.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.US)));
         }
         return forms;
     }
