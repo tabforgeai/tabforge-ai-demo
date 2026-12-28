@@ -113,7 +113,15 @@ public class InvoiceRow {
     public BigDecimal getQuantity() { return quantity; }
 
     /** @param quantity how many */
-    public void setQuantity(BigDecimal quantity) { if (changed(this.quantity, quantity)) { touched(); } this.quantity = quantity; }
+    public void setQuantity(BigDecimal quantity) {
+        if (changed(this.quantity, quantity)) {
+            touched();
+            this.quantity = quantity;
+            recomputeLineTotal();
+        } else {
+            this.quantity = quantity;
+        }
+    }
 
     /** @return the unit as written, e.g. {@code "kom"} */
     public String getUnit() { return unit; }
@@ -125,7 +133,35 @@ public class InvoiceRow {
     public BigDecimal getUnitPrice() { return unitPrice; }
 
     /** @param unitPrice the price of one */
-    public void setUnitPrice(BigDecimal unitPrice) { if (changed(this.unitPrice, unitPrice)) { touched(); } this.unitPrice = unitPrice; }
+    public void setUnitPrice(BigDecimal unitPrice) {
+        if (changed(this.unitPrice, unitPrice)) {
+            touched();
+            this.unitPrice = unitPrice;
+            recomputeLineTotal();
+        } else {
+            this.unitPrice = unitPrice;
+        }
+    }
+
+    /**
+     * Works the row's total out again after the user changed the quantity or the unit price.
+     *
+     * <h2>Why the document's figure stops winning here</h2>
+     *
+     * <p>{@link #effectiveTotal()} prefers the total the document stated, because a document may
+     * round a row differently from {@code quantity * unitPrice} and what it asks to be paid is what
+     * it asks to be paid. That holds right up until the user edits the quantity or the price -
+     * after which the stated figure describes a row that no longer exists. Leaving it would show
+     * {@code 1 kom x 1.400,00 = 1.500,00} on the screen and defend it.</p>
+     *
+     * <p>Nothing happens unless both numbers are known: a row with a price and no quantity still
+     * keeps whatever total it had.</p>
+     */
+    private void recomputeLineTotal() {
+        if (quantity != null && unitPrice != null) {
+            lineTotal = quantity.multiply(unitPrice);
+        }
+    }
 
     /** @return what the row comes to, as stated */
     public BigDecimal getLineTotal() { return lineTotal; }
