@@ -27,6 +27,12 @@
    <p:outputPanel id="manage-product-content" class="ui-fluid">
                 <p:outputPanel>
 
+                    <!-- NOTE on every update= below: this page has no h:form of its own, so the
+                         enclosing form is the library's mainForm, which wraps the whole screen.
+                         update="@form" therefore re-renders the tab view, the data table and this
+                         dialog at once - which empties the dialog and kills the column filters,
+                         because the PrimeFaces widgets lose their state. The content panel is
+                         named explicitly instead. -->
                     <!-- ====================================================================
                          DROP-TO-FILL, the second form.
 
@@ -40,7 +46,7 @@
                                   mode="advanced" auto="true" dragDropSupport="true"
                                   multiple="false"
                                   label="Choose a document"
-                                  update="@form"
+                                  update="#{dynTab.tabSubviewClientId}:manage-product-content"
                                   onstart="document.getElementById('pfBusy_#{dynTab.id}').style.display='flex'"
                                   oncomplete="document.getElementById('pfBusy_#{dynTab.id}').style.display='none'"
                                   styleClass="w-full">
@@ -70,14 +76,14 @@
                         <p:outputLabel for="name">Name</p:outputLabel>
                         <p:inputText id="name" value="#{dynTab.cdiBean.productData.name}" required="true"
                                      title="#{dynTab.cdiBean.getSourceOf('name')}">
-                            <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('name')}" update="@form" />
+                            <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('name')}" update="#{dynTab.tabSubviewClientId}:manage-product-content" />
                         </p:inputText>
                     </div>
                     <div class="field #{dynTab.cdiBean.isAiFilled('description') ? 'ai-filled-field' : ''}">
                         <p:outputLabel for="description">Description</p:outputLabel>
                         <p:inputTextarea id="description" value="#{dynTab.cdiBean.productData.description}"
                                          title="#{dynTab.cdiBean.getSourceOf('description')}">
-                            <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('description')}" update="@form" />
+                            <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('description')}" update="#{dynTab.tabSubviewClientId}:manage-product-content" />
                         </p:inputTextarea>
                     </div>
                     <div class="field #{dynTab.cdiBean.isAiFilled('category') ? 'ai-filled-field' : ''}">
@@ -89,7 +95,7 @@
                             <f:selectItem itemLabel="Clothing" itemValue="Clothing" />
                             <f:selectItem itemLabel="Electronics" itemValue="Electronics" />
                             <f:selectItem itemLabel="Fitness" itemValue="Fitness" />
-                            <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('category')}" update="@form" />
+                            <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('category')}" update="#{dynTab.tabSubviewClientId}:manage-product-content" />
                         </p:selectOneRadio>
                     </div>
                     <div class="formgrid grid">
@@ -98,14 +104,14 @@
                             <p:inputNumber id="price" value="#{dynTab.cdiBean.productData.price}" symbol=" USD"
                                 symbolPosition="s" decimalSeparator="." thousandSeparator=","
                                 title="#{dynTab.cdiBean.getSourceOf('price')}">
-                                <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('price')}" update="@form" />
+                                <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('price')}" update="#{dynTab.tabSubviewClientId}:manage-product-content" />
                             </p:inputNumber>
                         </div>
                         <div class="field col #{dynTab.cdiBean.isAiFilled('quantity') ? 'ai-filled-field' : ''}">
                             <p:outputLabel for="quantity">Quantity</p:outputLabel>
                             <p:spinner id="quantity" min="0" value="#{dynTab.cdiBean.productData.quantity}"
                                        title="#{dynTab.cdiBean.getSourceOf('quantity')}">
-                                <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('quantity')}" update="@form" />
+                                <p:ajax event="change" listener="#{dynTab.cdiBean.clearMark('quantity')}" update="#{dynTab.tabSubviewClientId}:manage-product-content" />
                             </p:spinner>
                         </div>
                     </div>
