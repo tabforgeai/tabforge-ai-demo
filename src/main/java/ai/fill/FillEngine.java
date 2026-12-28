@@ -176,7 +176,7 @@ public class FillEngine {
      * @param value        the extracted value
      * @return the containing line, trimmed, or an honest admission that it was not found
      */
-    static String locate(String documentText, Object value) {
+    public static String locate(String documentText, Object value) {
         if (documentText == null || documentText.isBlank()) {
             return UNLOCATED;
         }

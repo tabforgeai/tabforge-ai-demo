@@ -16,6 +16,9 @@ import ai.fill.CustomerCatalog;
 import ai.fill.FilledField;
 import ai.fill.DocumentReader;
 import ai.fill.FillEngine;
+import ai.fill.InvoiceRow;
+import ai.fill.LineItem;
+import ai.fill.TotalsCheck;
 import ai.fill.FillResult;
 import ai.fill.InvoiceDraft;
 import dyntabs.BaseDyntabCdiBean;
@@ -260,6 +263,8 @@ public class OrdersBean extends BaseDyntabCdiBean {
      * that a field the user is looking at came from a file that is no longer on the screen.</p>
      */
     public void newInvoice() {
+        invoiceRows.clear();
+        recheckTotals();
         invoiceCustomerId = null;
         invoiceNumber = null;
         issueDate = null;
@@ -285,6 +290,62 @@ public class OrdersBean extends BaseDyntabCdiBean {
      *
      * @param event the PrimeFaces upload event carrying the dropped file
      */
+
+    /**
+     * The invoice rows on screen, in the order the document had them.
+     *
+     * <p>Never {@code null}: an empty table with an "Add row" button is a working form, and a null
+     * check in a page is a bug waiting for the first invoice that has no rows.</p>
+     */
+    private List<InvoiceRow> invoiceRows = new ArrayList<>();
+
+    /** Whether the rows add up to the total the document states. Recomputed on every change. */
+    private TotalsCheck totalsCheck = TotalsCheck.of(List.of(), null);
+
+    /** @return the rows of the invoice table */
+    public List<InvoiceRow> getInvoiceRows() { return invoiceRows; }
+
+    /**
+     * @return the sentence warning that the rows and the stated total disagree, or {@code null}
+     *         when they agree and nothing needs saying
+     */
+    public String getTotalsWarning() { return totalsCheck.message(); }
+
+    /** @return what the rows come to, for the table's footer */
+    public java.math.BigDecimal getRowsTotal() { return totalsCheck.sumOfRows(); }
+
+    /**
+     * Adds an empty row for the user to type into.
+     *
+     * <p>It is not marked as AI-filled, because it was not: the amber bar is a statement about
+     * where a value came from, and this one came from a button.</p>
+     */
+    public void addInvoiceRow() {
+        invoiceRows.add(new InvoiceRow());
+        recheckTotals();
+    }
+
+    /**
+     * Removes a row the document should never have had.
+     *
+     * @param row the row to drop
+     */
+    public void removeInvoiceRow(InvoiceRow row) {
+        invoiceRows.remove(row);
+        recheckTotals();
+    }
+
+    /**
+     * Re-adds the rows and compares them with the stated total.
+     *
+     * <p>Called after every edit rather than computed in a getter: a getter is called many times
+     * per render, and arithmetic that runs on a schedule nobody controls is how a form starts
+     * showing figures from the render before last.</p>
+     */
+    public void recheckTotals() {
+        totalsCheck = TotalsCheck.of(invoiceRows, totalAmount);
+    }
+
     public void handleInvoiceDrop(FileUploadEvent event) {
         String fileName = event.getFile().getFileName();
         byte[] bytes = event.getFile().getContent();
@@ -310,7 +371,21 @@ public class OrdersBean extends BaseDyntabCdiBean {
                 apply(field.componentId(), field.value());
                 aiSource.put(field.componentId(), field.sourceText());
             }
+            // The rows carry no @FillField, so FillEngine left them alone - see LineItem for why a
+            // table is not one decision. Each row keeps the line of the document it came from, so
+            // the table can make the same provenance promise the scalar fields make.
+            invoiceRows.clear();
+            if (draft.getItems() != null) {
+                for (LineItem item : draft.getItems()) {
+                    invoiceRows.add(new InvoiceRow(item, FillEngine.locate(text, item.description())));
+                }
+            }
+            recheckTotals();
+
             fillSummary = result.summary(fileName)
+                    + (invoiceRows.isEmpty() ? ""
+                       : "\nThe invoice table has " + invoiceRows.size()
+                         + (invoiceRows.size() == 1 ? " row." : " rows."))
                     + (reading.origin() == DocumentReader.Origin.VISION
                        ? "\nThere was no text in the file, so the page was read as an image."
                        : "");

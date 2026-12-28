@@ -234,6 +234,19 @@
                background: rgba(148, 163, 184, .08);
             }
             .ai-legend { font-size: .78rem; color: #94a3b8; margin-top: .4rem; }
+            .ai-filled-row > td {
+               background-color: rgba(245, 158, 11, .06);
+               box-shadow: inset 4px 0 0 -1px #f59e0b;
+            }
+            .items-table { margin-bottom: .2rem; }
+            .totals-warning {
+               margin-top: .4rem;
+               padding: .5rem .7rem;
+               font-size: .85rem;
+               color: #b45309;
+               border-left: 3px solid #f59e0b;
+               background: rgba(245, 158, 11, .1);
+            }
             .fill-busy {
                display: none;
                align-items: center;
@@ -376,6 +389,94 @@
                </div>
 
             </div>
+
+            <!-- ================================================================================
+                 The invoice rows.
+
+                 These do not come through FillEngine: a table is not one decision, it is as many
+                 as the document has rows, so OrdersBean reads them straight off the draft. The
+                 promise is the same though - a row the machine read wears the amber bar and knows
+                 the document line it came from, and loses both the moment it is edited.
+                 ================================================================================ -->
+            <p:separator />
+
+            <h3 style="margin:0 0 .5rem 0; font-size:1rem">Items</h3>
+
+            <p:dataTable id="itemsTable" value="#{dynTab.cdiBean.invoiceRows}" var="row"
+                         emptyMessage="No rows yet - drop a document above, or add one by hand."
+                         rowStyleClass="#{row.aiFilled ? 'ai-filled-row' : ''}"
+                         styleClass="items-table" size="small">
+
+               <p:column headerText="Description" style="width:38%">
+                  <p:inputText value="#{row.description}" style="width:100%"
+                               title="#{row.sourceText}">
+                     <p:ajax event="change" listener="#{dynTab.cdiBean.recheckTotals}"
+                             update="itemsTable totalsPanel" />
+                  </p:inputText>
+               </p:column>
+
+               <p:column headerText="Qty" style="width:12%">
+                  <p:inputNumber value="#{row.quantity}" decimalPlaces="2" symbol=""
+                                 style="width:100%">
+                     <p:ajax event="change" listener="#{dynTab.cdiBean.recheckTotals}"
+                             update="itemsTable totalsPanel" />
+                  </p:inputNumber>
+               </p:column>
+
+               <p:column headerText="Unit" style="width:10%">
+                  <p:inputText value="#{row.unit}" style="width:100%">
+                     <p:ajax event="change" listener="#{dynTab.cdiBean.recheckTotals}"
+                             update="itemsTable totalsPanel" />
+                  </p:inputText>
+               </p:column>
+
+               <p:column headerText="Unit price" style="width:17%">
+                  <p:inputNumber value="#{row.unitPrice}" decimalPlaces="2" symbol=""
+                                 style="width:100%">
+                     <p:ajax event="change" listener="#{dynTab.cdiBean.recheckTotals}"
+                             update="itemsTable totalsPanel" />
+                  </p:inputNumber>
+               </p:column>
+
+               <p:column headerText="Line total" style="width:17%">
+                  <p:inputNumber value="#{row.lineTotal}" decimalPlaces="2" symbol=""
+                                 style="width:100%">
+                     <p:ajax event="change" listener="#{dynTab.cdiBean.recheckTotals}"
+                             update="itemsTable totalsPanel" />
+                  </p:inputNumber>
+               </p:column>
+
+               <p:column style="width:6%">
+                  <p:commandButton icon="pi pi-trash" title="Remove this row"
+                                   process="@this"
+                                   action="#{dynTab.cdiBean.removeInvoiceRow(row)}"
+                                   update="itemsTable totalsPanel"
+                                   styleClass="ui-button-danger ui-button-flat" />
+               </p:column>
+            </p:dataTable>
+
+            <p:commandButton value="Add row" icon="pi pi-plus"
+                             process="@this"
+                             action="#{dynTab.cdiBean.addInvoiceRow}"
+                             update="itemsTable totalsPanel"
+                             styleClass="ui-button-secondary ui-button-flat"
+                             style="margin-top:.4rem" />
+
+            <!-- The rows and the stated total are two independent readings of the same number, so
+                 comparing them is free. No model is involved: this is arithmetic. -->
+            <p:outputPanel id="totalsPanel" layout="block" style="margin-top:.6rem">
+               <div class="ai-legend">
+                  Rows add up to:
+                  <h:outputText value="#{dynTab.cdiBean.rowsTotal}" style="font-weight:600">
+                     <f:convertNumber minFractionDigits="2" maxFractionDigits="2" />
+                  </h:outputText>
+               </div>
+               <div class="totals-warning"
+                    style="display:#{empty dynTab.cdiBean.totalsWarning ? 'none' : 'block'}">
+                  <i class="pi pi-exclamation-triangle" />
+                  <h:outputText value=" #{dynTab.cdiBean.totalsWarning}" />
+               </div>
+            </p:outputPanel>
 
             <p:outputLabel styleClass="ai-legend"
                            value="An amber bar means the AI filled it. Hover the field to see the line of the document it came from; edit it and the bar goes." />

@@ -92,6 +92,16 @@ public class InvoiceDraft {
     @FillField(component = "note")
     private String note;
 
+    /**
+     * The invoice table, row by row, as the model read it.
+     *
+     * <p>Deliberately without a {@link FillField}: see {@link LineItem} for why a table is not one
+     * decision and therefore not the engine's business. {@link FillEngine} skips any field that
+     * carries no annotation, so this travels through untouched and {@code OrdersBean} reads it
+     * straight off the draft.</p>
+     */
+    private java.util.List<LineItem> items;
+
     /** @return the customer the invoice is billed to, as written in the document: "Test Client" */
     public String getBilledTo() { return billedTo; }
 
@@ -139,6 +149,12 @@ public class InvoiceDraft {
 
     /** @param note a free-text note */
     public void setNote(String note) { this.note = note; }
+
+    /** @return the invoice rows the model read, possibly empty, possibly {@code null} */
+    public java.util.List<LineItem> getItems() { return items; }
+
+    /** @param items the invoice rows the model read */
+    public void setItems(java.util.List<LineItem> items) { this.items = items; }
 
     @Override
     public String toString() {
