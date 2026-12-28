@@ -117,12 +117,17 @@
 
       <p:spacer height="10" />
 
-      <!-- DROP-TO-FILL: opens the dialog you can drop an invoice PDF onto. -->
+      <!-- DROP-TO-FILL: opens the dialog you can drop an invoice PDF onto.
+
+           The widgetVar carries the tab id for the same reason the busy indicator does: a
+           widgetVar becomes a global JavaScript name, so two open instances of this tab would
+           leave only the second one reachable, and this button would then open the other tab's
+           dialog. -->
       <p:commandButton value="New invoice" icon="pi pi-file-pdf"
                        process="@this"
                        action="#{dynTab.cdiBean.newInvoice}"
                        update="invoiceDlg"
-                       oncomplete="PF('invoiceDlgWidget').show()"
+                       oncomplete="PF('invoiceDlgWidget_#{dynTab.id}').show()"
                        styleClass="ui-button-help" />
 
       <p:spacer height="10" />
@@ -209,7 +214,7 @@
            There is no JavaScript here on purpose. p:fileUpload posts the file, the bean runs the
            same engine the REST endpoint runs, and JSF re-renders the dialog with typed values.
            =================================================================================== -->
-      <p:dialog id="invoiceDlg" widgetVar="invoiceDlgWidget" header="New invoice"
+      <p:dialog id="invoiceDlg" widgetVar="invoiceDlgWidget_#{dynTab.id}" header="New invoice"
                 modal="true" resizable="false" width="640" showEffect="fade">
 
          <style>
@@ -229,6 +234,16 @@
                background: rgba(148, 163, 184, .08);
             }
             .ai-legend { font-size: .78rem; color: #94a3b8; margin-top: .4rem; }
+            .fill-busy {
+               display: none;
+               align-items: center;
+               gap: .6rem;
+               margin-top: .6rem;
+               padding: .6rem .8rem;
+               font-size: .85rem;
+               border-left: 3px solid #0ea5e9;
+               background: rgba(14, 165, 233, .08);
+            }
          </style>
 
          <h:form id="invoiceForm">
@@ -240,6 +255,8 @@
                              multiple="false"
                              label="Choose a document"
                              update="invoiceForm"
+                             onstart="document.getElementById('fillBusy_#{dynTab.id}').style.display='flex'"
+                             oncomplete="document.getElementById('fillBusy_#{dynTab.id}').style.display='none'"
                              styleClass="w-full">
                   <!-- PrimeFaces 15 moved sizeLimit, fileLimit, allowTypes and the invalid-*
                        messages off p:fileUpload onto this validator. -->
@@ -250,6 +267,25 @@
                </p:fileUpload>
                <p:outputLabel value="Drop an invoice here - a PDF, a .docx, or a photo. Reading it takes a few seconds, longer when the page has to be read as an image."
                               styleClass="ai-legend" />
+
+               <!-- Shown by the uploader's onstart and hidden by its oncomplete.
+
+                    A plain div, not a JSF component, so the id is ours to choose and the JavaScript
+                    above can find it without guessing at a generated client id. But the id must
+                    still be unique in the page: DynTabs will happily open the same include twice
+                    (two tabs whose @DynTab uniqueIdentifier differs), and then two identical ids
+                    would be in the DOM at once - getElementById returns the first, so working in
+                    the second tab would spin the indicator in the first. The tab's own id (r0, r1,
+                    ...) settles it, and because the same expression writes the id and reads it,
+                    the two can never disagree.
+
+                    The update of invoiceForm re-renders this back to its CSS default, which is
+                    hidden - so it cannot be left spinning if a callback is missed. -->
+               <div id="fillBusy_#{dynTab.id}" class="fill-busy">
+                  <i class="pi pi-spin pi-spinner" style="font-size:1.2rem"></i>
+                  <span>Reading the document... a page with no text layer takes noticeably longer,
+                        because it has to be rendered and read as an image.</span>
+               </div>
             </p:outputPanel>
 
             <p:outputPanel rendered="#{not empty dynTab.cdiBean.fillSummary}"

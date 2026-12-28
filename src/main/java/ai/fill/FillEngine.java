@@ -178,16 +178,77 @@ public class FillEngine {
      */
     static String locate(String documentText, Object value) {
         if (documentText == null || documentText.isBlank()) {
-            return "value taken from the document; the exact wording could not be located";
+            return UNLOCATED;
         }
-        for (String rendering : renderings(value)) {
-            for (String line : documentText.split("\\R")) {
-                if (line.contains(rendering)) {
-                    return line.trim();
+        String line = bestLine(documentText, renderings(value));
+        if (line != null) {
+            return line;
+        }
+
+        // The value may have been assembled out of several lines, which is normal for a field that
+        // gathers a table's rows or a paragraph's sentences. Then no single line holds it, and the
+        // honest answer is not "I could not find it" but "here are the lines it was built from".
+        List<String> parts = new ArrayList<>();
+        for (String piece : String.valueOf(value).split(";|(?<=\\.)\\s+")) {
+            String trimmed = piece.trim();
+            if (trimmed.length() >= 8) {
+                String found = bestLine(documentText, List.of(trimmed));
+                if (found != null && !parts.contains(found)) {
+                    parts.add(found);
                 }
             }
         }
-        return "value taken from the document; the exact wording could not be located";
+        if (parts.size() >= 2) {
+            return "assembled from " + parts.size() + " lines of the document:\n"
+                    + String.join("\n", parts);
+        }
+        return UNLOCATED;
+    }
+
+    /** Shown when a value cannot be traced back to the document's own words. */
+    private static final String UNLOCATED =
+            "value taken from the document; the exact wording could not be located";
+
+    /**
+     * The line of the document that best shows where a value came from.
+     *
+     * <h2>Why the first matching line is the wrong answer</h2>
+     *
+     * <p>Measured on the Serbian invoice: the field {@code currency} holds {@code RSD}, and the
+     * first line containing {@code RSD} is a table row —</p>
+     *
+     * <pre>Dizajn web sajta  1 kom  1.500,00 RSD  1.500,00 RSD</pre>
+     *
+     * <p>which is true but useless; the user hovers a currency dropdown and is shown a line item.
+     * Among all the lines that contain the value, the <b>shortest</b> is the one where it carries
+     * the most weight — here {@code Ukupno: 3.500,00 RSD}. A three-letter value appears all over a
+     * document; a line that is almost nothing but that value is where it is actually being said.</p>
+     *
+     * <h2>Familiar analogy</h2>
+     *
+     * <p>Asked where a quote comes from, you cite the sentence, not the chapter that contains it.</p>
+     *
+     * @param documentText the whole document
+     * @param renderings   the spellings to look for, tried in order
+     * @return the shortest line containing the first rendering that occurs at all, or {@code null}
+     */
+    private static String bestLine(String documentText, List<String> renderings) {
+        for (String rendering : renderings) {
+            if (rendering == null || rendering.isBlank()) {
+                continue;
+            }
+            String shortest = null;
+            for (String line : documentText.split("\\R")) {
+                if (line.contains(rendering)
+                        && (shortest == null || line.trim().length() < shortest.length())) {
+                    shortest = line.trim();
+                }
+            }
+            if (shortest != null) {
+                return shortest;
+            }
+        }
+        return null;
     }
 
     /** The spellings a value may have had in the document before extraction normalised it. */
