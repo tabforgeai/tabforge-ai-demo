@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Logging for the demo.
+
+    Until this file existed there was no configuration at all, so Logback fell back to DEBUG on
+    everything. The visible cost was that every single document upload printed four stack traces:
+
+        DEBUG org.apache.tika.parser.external.ExternalParser
+              exception trying to run  ffmpeg
+        java.io.IOException: Cannot run program "ffmpeg": CreateProcess error=2 ...
+
+    Tika probes for ffmpeg, sox, exiftool and tesseract on each parse and logs the failure when
+    they are absent. None of them is wanted here - the first three are for audio, video and image
+    metadata, and OCR is done by the vision model in ai.fill.DocumentReader, not by tesseract. The
+    traces are harmless and look exactly like a fault, which is worse than noise.
+
+    The pattern matches what GlassFish was already showing, so nothing in server.log changes shape.
+    To get the chatter back while diagnosing something, set the root level to DEBUG.
+-->
+<configuration>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} -- %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- The demo's own code. INFO is where the drop-to-fill summaries are written. -->
+    <logger name="cdibeans"  level="INFO" />
+    <logger name="ai.fill"   level="INFO" />
+    <logger name="api"       level="INFO" />
+    <logger name="services"  level="INFO" />
+    <logger name="dyntabs"   level="INFO" />
+
+    <!-- The four external tools Tika looks for and will not find. -->
+    <logger name="org.apache.tika.parser.external" level="WARN" />
+
+    <!-- Tika and PDFBox are otherwise very talkative at DEBUG about fonts and MIME types. -->
+    <logger name="org.apache.tika"    level="INFO" />
+    <logger name="org.apache.pdfbox"  level="WARN" />
+    <logger name="org.apache.fontbox" level="WARN" />
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE" />
+    </root>
+
+</configuration>
