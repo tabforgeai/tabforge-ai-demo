@@ -90,6 +90,8 @@ public class FillEngine {
         List<FilledField> filled = new ArrayList<>();
         List<SkippedField> skipped = new ArrayList<>();
 
+        refusePrimitives(draft.getClass());
+
         for (Field property : draft.getClass().getDeclaredFields()) {
             FillField mapping = property.getAnnotation(FillField.class);
             if (mapping == null) {
@@ -98,6 +100,69 @@ public class FillEngine {
             consider(draft, property, mapping, documentText, filled, skipped);
         }
         return new FillResult(filled, skipped);
+    }
+
+    /**
+     * Refuses a draft whose annotated fields are primitives, before a single value is read.
+     *
+     * <h2>The measurement that put this here</h2>
+     *
+     * <p>A supplier offer that says nothing at all about stock was run through a draft declaring
+     * {@code int quantity}, because {@code model.Product} declares it that way and a developer
+     * would naturally match it. The result:</p>
+     *
+     * <pre>FILLED  quantity = 0   from: Datum: 20.12.2026.</pre>
+     *
+     * <p>Read that again. The document has no quantity. The form was given {@code 0}. It wears the
+     * amber bar that says a machine read it from the document, and the tooltip cites the invoice
+     * date as its source, because {@code 0} does occur inside {@code 20.12.2026}. An invented
+     * number, presented as sourced, with a citation that looks sound. That is worse than failing.</p>
+     *
+     * <p>The cause is not a bug to patch: a primitive <b>cannot represent "the document did not
+     * say"</b>. {@code 0} and {@code false} are indistinguishable from values the document stated.
+     * So the engine refuses the draft instead of guessing, in the same spirit as the library's
+     * fail-closed tool gate: a loud failure at development time beats a quiet lie in production.</p>
+     *
+     * <h2>Familiar analogy</h2>
+     *
+     * <p>A paper form with no blank option, where "none" and "zero" share a box. The fix is not to
+     * read the handwriting more carefully; it is to print a form that has a blank.</p>
+     *
+     * @param draftType the class being filled
+     * @throws IllegalStateException naming every offending field and the boxed type to use instead
+     */
+    static void refusePrimitives(Class<?> draftType) {
+        List<String> offenders = new ArrayList<>();
+        for (Field property : draftType.getDeclaredFields()) {
+            if (property.getAnnotation(FillField.class) != null && property.getType().isPrimitive()) {
+                offenders.add(property.getName() + " is " + property.getType().getName()
+                        + ", use " + boxed(property.getType()));
+            }
+        }
+        if (!offenders.isEmpty()) {
+            throw new IllegalStateException(
+                    "@FillField cannot target a primitive, because a primitive cannot say that the "
+                    + "document was silent - 0 and false look exactly like values that were read. In "
+                    + draftType.getSimpleName() + ": " + String.join("; ", offenders) + ".");
+        }
+    }
+
+    /**
+     * The wrapper type to recommend in place of a primitive.
+     *
+     * @param primitive the primitive type
+     * @return the name of the boxed type, e.g. {@code Integer} for {@code int}
+     */
+    private static String boxed(Class<?> primitive) {
+        if (primitive == int.class) { return "Integer"; }
+        if (primitive == long.class) { return "Long"; }
+        if (primitive == double.class) { return "Double"; }
+        if (primitive == float.class) { return "Float"; }
+        if (primitive == boolean.class) { return "Boolean"; }
+        if (primitive == short.class) { return "Short"; }
+        if (primitive == byte.class) { return "Byte"; }
+        if (primitive == char.class) { return "Character"; }
+        return "its boxed type";
     }
 
     /** Applies the three rules to one property. */
@@ -239,7 +304,7 @@ public class FillEngine {
             }
             String shortest = null;
             for (String line : documentText.split("\\R")) {
-                if (line.contains(rendering)
+                if (holdsValue(line, rendering)
                         && (shortest == null || line.trim().length() < shortest.length())) {
                     shortest = line.trim();
                 }
@@ -252,6 +317,69 @@ public class FillEngine {
     }
 
     /** The spellings a value may have had in the document before extraction normalised it. */
+
+    /**
+     * Whether a line really states a value, rather than merely containing its characters.
+     *
+     * <h2>The measurement that put this here</h2>
+     *
+     * <p>A draft held {@code quantity = 0} and the tooltip read:</p>
+     *
+     * <pre>FILLED  quantity = 0   from: Datum: 20.12.2026.</pre>
+     *
+     * <p>{@code "20.12.2026".contains("0")} is perfectly true, and perfectly useless. The same trap
+     * waits for every short number: a quantity of {@code 5} matches any line with a five in it, and
+     * the user is shown a citation that has nothing to do with the value.</p>
+     *
+     * <p>So a numeric value must stand on its own - not be flanked by a digit, a decimal point or a
+     * comma. {@code 1500} is then found in {@code "Total 1500 RSD"} but not inside {@code "21500"}
+     * nor inside {@code "1500.75"}, where it is part of a different number.</p>
+     *
+     * <h2>Familiar analogy</h2>
+     *
+     * <p>Searching a phone book for "Ann" and being shown "Johannsen". The letters are all there,
+     * in order; the name is not.</p>
+     *
+     * @param line      one line of the document
+     * @param rendering the spelling being looked for
+     * @return {@code true} when the line states that value
+     */
+    private static boolean holdsValue(String line, String rendering) {
+        if (!looksNumeric(rendering)) {
+            return line.contains(rendering);
+        }
+        int from = 0;
+        int at;
+        while ((at = line.indexOf(rendering, from)) >= 0) {
+            boolean clearBefore = at == 0 || !glued(line.charAt(at - 1));
+            int after = at + rendering.length();
+            boolean clearAfter = after >= line.length() || !glued(line.charAt(after));
+            if (clearBefore && clearAfter) {
+                return true;
+            }
+            from = at + 1;
+        }
+        return false;
+    }
+
+    /** @param s a rendering @return whether it is made only of digits and number punctuation */
+    private static boolean looksNumeric(String s) {
+        boolean anyDigit = false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (Character.isDigit(c)) {
+                anyDigit = true;
+            } else if (c != '.' && c != ',' && c != '-' && c != ' ') {
+                return false;
+            }
+        }
+        return anyDigit;
+    }
+
+    /** @param c a neighbouring character @return whether it would make the match part of a bigger number */
+    private static boolean glued(char c) {
+        return Character.isDigit(c) || c == '.' || c == ',';
+    }
     /**
      * Every spelling of a value that a document might plausibly use, so the line it came from can
      * be found and shown to the user.
@@ -289,9 +417,27 @@ public class FillEngine {
             if (amount.scale() <= 2) {
                 forms.add(amount.setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString());
             }
-            forms.add(String.format(Locale.US, "%,.2f", amount));        // 3,500.00
-            forms.add(String.format(Locale.GERMANY, "%,.2f", amount));   // 3.500,00
-            forms.add(String.format(Locale.GERMANY, "%.2f", amount));    // 3500,00
+        }
+
+        // Every number, not only BigDecimal. Measured on the second form: a price declared as a
+        // Double arrived as 12400.0 while the offer said 12.400,00, and because only BigDecimal was
+        // spelled out, the tooltip went dark on money all over again. A Double that happens to be
+        // whole also has to be tried without its ".0", or 48.0 never matches "48 kom".
+        if (value instanceof Number number && !(value instanceof java.math.BigInteger)) {
+            double d = number.doubleValue();
+            if (d == Math.rint(d) && !Double.isInfinite(d)) {
+                forms.add(String.valueOf((long) d));                     // 12400
+            }
+            // %f refuses an Integer outright, so whole numbers must be widened first. A BigDecimal
+            // is passed through as itself: going via double would quietly lose digits on exactly
+            // the values - large amounts of money - where it matters most.
+            Object formattable = value instanceof BigDecimal ? value : Double.valueOf(d);
+            if (!Double.isNaN(d) && !Double.isInfinite(d)) {
+                forms.add(String.format(Locale.US, "%,.2f", formattable));        // 12,400.00
+                forms.add(String.format(Locale.GERMANY, "%,.2f", formattable));   // 12.400,00
+                forms.add(String.format(Locale.GERMANY, "%.2f", formattable));    // 12400,00
+                forms.add(String.format(Locale.US, "%.2f", formattable));         // 12400.00
+            }
         }
 
         if (value instanceof LocalDate date) {
