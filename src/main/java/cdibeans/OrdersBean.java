@@ -1,6 +1,5 @@
 package cdibeans;
 
-import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -15,10 +14,10 @@ import org.slf4j.LoggerFactory;
 
 import ai.fill.CustomerCatalog;
 import ai.fill.FilledField;
+import ai.fill.DocumentReader;
 import ai.fill.FillEngine;
 import ai.fill.FillResult;
 import ai.fill.InvoiceDraft;
-import dev.langchain4j.data.document.parser.apache.tika.ApacheTikaDocumentParser;
 import dyntabs.BaseDyntabCdiBean;
 import dyntabs.ai.EasyAI;
 import dyntabs.ai.activity.ActivityContext;
@@ -230,8 +229,8 @@ public class OrdersBean extends BaseDyntabCdiBean {
     // same rules; only the transport differs.
     // ===================================================================================
 
-    /** Below this many characters a "document" is a picture with a caption, not text to read. */
-    private static final int USABLE_TEXT = 100;
+    @Inject
+    private DocumentReader documentReader;
 
     @Inject
     private FillEngine fillEngine;
@@ -292,23 +291,16 @@ public class OrdersBean extends BaseDyntabCdiBean {
         long startedAt = System.currentTimeMillis();
 
         try {
-            String text = new ApacheTikaDocumentParser()
-                    .parse(new ByteArrayInputStream(bytes)).text();
-
-            // A PDF can carry a text layer that is not a document. Measured on a real invoice from
-            // fakturko.io: the whole page is an image and the only extractable text is the 22
-            // characters "https://fakturko.io". isBlank() says that is fine, the model is then asked
-            // to find an invoice in a URL, and the user gets "0 of 8 fields" with no hint why.
-            // Below a hundred characters a dropped document is a picture with a caption, and saying
-            // so is more useful than a model's silence.
-            if (text == null || text.strip().length() < USABLE_TEXT) {
-                fillSummary = "There is almost no text in " + fileName
-                        + " - the page is most likely an image. Reading it would need OCR, which"
-                        + " this demo does not do.";
-                log.info("Drop-to-fill: {} has only {} characters of text - treated as an image",
-                        fileName, text == null ? 0 : text.strip().length());
+            // DocumentReader decides how the text is obtained: the file's own text layer when it
+            // has one, and otherwise the page rendered and read out by a vision model. Everything
+            // below this line is the same either way - including locate(), which still has real
+            // document text to search, so the provenance tooltips survive an image-only page.
+            DocumentReader.Reading reading = documentReader.read(bytes, fileName);
+            if (!reading.usable()) {
+                fillSummary = reading.explain(fileName);
                 return;
             }
+            String text = reading.text();
 
             InvoiceDraft draft = EasyAI.extract(InvoiceDraft.class).from(text);
             FillResult result = fillEngine.fill(draft, text);
@@ -318,10 +310,13 @@ public class OrdersBean extends BaseDyntabCdiBean {
                 apply(field.componentId(), field.value());
                 aiSource.put(field.componentId(), field.sourceText());
             }
-            fillSummary = result.summary(fileName);
-            log.info("Drop-to-fill: {} of {} fields from {} in {} ms",
+            fillSummary = result.summary(fileName)
+                    + (reading.origin() == DocumentReader.Origin.VISION
+                       ? "\nThere was no text in the file, so the page was read as an image."
+                       : "");
+            log.info("Drop-to-fill: {} of {} fields from {} in {} ms (read via {})",
                     result.filled().size(), result.total(), fileName,
-                    System.currentTimeMillis() - startedAt);
+                    System.currentTimeMillis() - startedAt, reading.origin());
 
         } catch (Exception e) {
             fillSummary = "Could not read " + fileName + ": " + EasyAI.extractErrorMessage(e);

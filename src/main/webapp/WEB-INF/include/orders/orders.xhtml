@@ -244,11 +244,11 @@
                   <!-- PrimeFaces 15 moved sizeLimit, fileLimit, allowTypes and the invalid-*
                        messages off p:fileUpload onto this validator. -->
                   <p:validateFile sizeLimit="10485760"
-                                  allowTypes="/(\.|\/)(pdf|txt|docx)$/"
+                                  allowTypes="/(\.|\/)(pdf|txt|docx|png|jpe?g)$/"
                                   invalidSizeMessage="That file is larger than 10 MB."
-                                  invalidFileMessage="Drop a PDF, a text file or a .docx." />
+                                  invalidFileMessage="Drop a PDF, a .docx, a text file, or a photo of one." />
                </p:fileUpload>
-               <p:outputLabel value="Drop an invoice PDF here - reading it takes a few seconds."
+               <p:outputLabel value="Drop an invoice here - a PDF, a .docx, or a photo. Reading it takes a few seconds, longer when the page has to be read as an image."
                               styleClass="ai-legend" />
             </p:outputPanel>
 

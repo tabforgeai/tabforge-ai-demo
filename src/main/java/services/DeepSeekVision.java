@@ -97,8 +97,16 @@ public final class DeepSeekVision implements VisionEkstraktor {
 
     private static final Logger log = LoggerFactory.getLogger(DeepSeekVision.class);
 
-    /** Upper bound on tokens in the reply. Extraction is short (an iznos + a few stavke), so 1024 is plenty. */
-    private static final long MAX_TOKENA = 1024L;
+    /**
+     * Upper bound on tokens in the reply.
+     *
+     * <p>1024 was plenty while the only caller asked for a short extraction (an {@code iznos} and a
+     * few {@code stavke}). {@code ai.fill.DocumentReader} now also asks this model to transcribe a
+     * whole invoice page, and a truncated transcript loses the <em>bottom</em> of the page - which
+     * is where the totals are, and the loss would be silent. A cap only bounds the reply, so
+     * raising it costs nothing on the short calls.</p>
+     */
+    private static final long MAX_TOKENA = 4096L;
 
     private final String apiKey;
     private final String baseUrl;

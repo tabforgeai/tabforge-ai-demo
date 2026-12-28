@@ -1,12 +1,10 @@
 package api;
 
-import java.io.ByteArrayInputStream;
 import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import dev.langchain4j.data.document.parser.apache.tika.ApacheTikaDocumentParser;
 import dyntabs.ai.EasyAI;
 
 import jakarta.inject.Inject;
@@ -18,6 +16,7 @@ import jakarta.ws.rs.core.EntityPart;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import ai.fill.DocumentReader;
 import ai.fill.FillEngine;
 import ai.fill.FillResponse;
 import ai.fill.FillResult;
@@ -64,8 +63,8 @@ public class AiFillResource {
 
     private static final Logger log = LoggerFactory.getLogger(AiFillResource.class);
 
-    /** Below this many characters a "document" is a picture with a caption, not text to read. */
-    private static final int USABLE_TEXT = 100;
+    @Inject
+    private DocumentReader documentReader;
 
     @Inject
     private FillEngine fillEngine;
@@ -105,27 +104,22 @@ public class AiFillResource {
         }
 
         try {
-            // 1 - bytes to text. No model, no network: a scanned image would come out empty here,
-            //     and empty text is reported rather than sent to a model to hallucinate over.
-            String text = new ApacheTikaDocumentParser()
-                    .parse(new ByteArrayInputStream(bytes)).text();
-
-            // See OrdersBean.USABLE_TEXT: a PDF whose page is an image can still carry a few
-            // characters of text (a generator's own URL), which isBlank() happily accepts.
-            if (text == null || text.strip().length() < USABLE_TEXT) {
-                int found = text == null ? 0 : text.strip().length();
-                log.info("Only {} characters of text in {} ({} bytes) - treated as an image",
-                        found, fileName, bytes.length);
-                return Response.ok(error("there is almost no text in " + fileName
-                        + " - the page is most likely an image, which would need OCR")).build();
+            // 1 - bytes to text, by whichever route the file allows: its own text layer, or the
+            //     page rendered and read out by a vision model. See ai.fill.DocumentReader for why
+            //     the vision model is asked for TEXT and not for finished fields.
+            DocumentReader.Reading reading = documentReader.read(bytes, fileName);
+            if (!reading.usable()) {
+                return Response.ok(error(reading.explain(fileName))).build();
             }
+            String text = reading.text();
 
             // 2 - text to values.
             InvoiceDraft draft = EasyAI.extract(InvoiceDraft.class).from(text);
 
             // 3 - values to decisions.
             FillResult result = fillEngine.fill(draft, text);
-            log.info("Filled {} of {} fields from {}", result.filled().size(), result.total(), fileName);
+            log.info("Filled {} of {} fields from {} (read via {})",
+                    result.filled().size(), result.total(), fileName, reading.origin());
 
             return Response.ok(FillResponse.of(result, fileName)).build();
 
