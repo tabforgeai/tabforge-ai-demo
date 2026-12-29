@@ -1,5 +1,9 @@
 package ai.fill;
 
+import dyntabs.ai.fill.FillResult;
+import dyntabs.ai.fill.FillResolver;
+import dyntabs.ai.fill.Resolution;
+
 import java.util.List;
 
 import jakarta.enterprise.context.ApplicationScoped;

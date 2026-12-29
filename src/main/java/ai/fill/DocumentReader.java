@@ -1,5 +1,7 @@
 package ai.fill;
 
+import dyntabs.ai.fill.FillEngine;
+
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;

@@ -1,5 +1,7 @@
 package ai.fill;
 
+import dyntabs.ai.fill.FillResult;
+
 import java.util.List;
 
 /**

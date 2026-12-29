@@ -13,13 +13,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.fill.CustomerCatalog;
-import ai.fill.FilledField;
+import dyntabs.ai.fill.FilledField;
 import ai.fill.DocumentReader;
-import ai.fill.FillEngine;
+import dyntabs.ai.fill.FillEngine;
 import ai.fill.InvoiceRow;
 import ai.fill.LineItem;
 import ai.fill.TotalsCheck;
-import ai.fill.FillResult;
+import dyntabs.ai.fill.FillResult;
 import ai.fill.InvoiceDraft;
 import dyntabs.BaseDyntabCdiBean;
 import dyntabs.ai.EasyAI;

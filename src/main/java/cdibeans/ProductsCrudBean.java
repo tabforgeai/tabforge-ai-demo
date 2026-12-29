@@ -11,10 +11,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.fill.DocumentReader;
-import ai.fill.FillEngine;
-import ai.fill.FillField;
-import ai.fill.FillResult;
-import ai.fill.FilledField;
+import dyntabs.ai.fill.FillEngine;
+import dyntabs.ai.fill.FillField;
+import dyntabs.ai.fill.FillResult;
+import dyntabs.ai.fill.FilledField;
 import ai.fill.ProductCategory;
 import ai.fill.ProductDraft;
 import dyntabs.ai.EasyAI;

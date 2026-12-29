@@ -1,5 +1,7 @@
 package ai.fill;
 
+import dyntabs.ai.fill.FillField;
+
 /**
  * <h2>ProductCategory — the four categories the product form actually offers</h2>
  *

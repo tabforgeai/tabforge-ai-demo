@@ -1,5 +1,8 @@
 package ai.fill;
 
+import dyntabs.ai.fill.FillField;
+import dyntabs.ai.fill.FillEngine;
+
 /**
  * <h2>ProductDraft — the second form, and the point of it</h2>
  *

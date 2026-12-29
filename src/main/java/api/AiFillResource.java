@@ -17,9 +17,9 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import ai.fill.DocumentReader;
-import ai.fill.FillEngine;
+import dyntabs.ai.fill.FillEngine;
 import ai.fill.FillResponse;
-import ai.fill.FillResult;
+import dyntabs.ai.fill.FillResult;
 import ai.fill.InvoiceDraft;
 
 /**

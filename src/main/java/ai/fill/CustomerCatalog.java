@@ -1,5 +1,7 @@
 package ai.fill;
 
+import dyntabs.ai.fill.Resolution;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
